@@ -2,6 +2,8 @@
 
 ## 未リリース
 
+- アクティビティバーに「ID 一覧」のビューを追加する。記録に出てくる ID（`R-05`、`C-03`、`ADR-002`、`FR1.1` など）を intent → phase → stage → 文書の順に並べ、一言と全文（tooltip）を出す。押すとその文書のその行を開く。ID や言葉で絞り込め、絞り込んだ結果を intent ごとの件数で見て、1 つの intent だけにできる。
+
 - アクティビティバーに「診断」のビューを追加する。見出しの ▶ を押したときだけ `aidlc --project-dir <フォルダ> doctor --json` を実行し、結果を「失敗」「警告」「正常」に分けて表示する。
 - 診断は、AI-DLC の audit に記録を書き足す（`GUARDRAIL_LOADED` と `HEALTH_CHECKED`）。git の未コミットの変更として見えることがある。
 - 設定 `aidlcToolkit.aidlcPath` で、診断に使う `aidlc` のパスを指定できる。ユーザー設定にだけ書ける。

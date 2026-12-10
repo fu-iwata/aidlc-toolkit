@@ -25,6 +25,7 @@ import { UsageTreeProvider, usageTooltip } from "./usageTree";
 import { parseDoctorJson } from "./doctor";
 import { type FolderState, DoctorTreeProvider, type Node as DoctorNode } from "./doctorTree";
 import { type RunOutcome, runDoctor } from "./doctorRun";
+import { IdTreeProvider, type Node as IdNode, copyId, openAt, scopeOf } from "./idTree";
 
 let statusItem: vscode.StatusBarItem;
 let panel: vscode.WebviewPanel | undefined;
@@ -127,7 +128,135 @@ export function activate(context: vscode.ExtensionContext): void {
 
   void refresh();
   void reloadIntents();
+  activateIds(context);
   activateDoctor(context);
+}
+
+// ID 一覧のビュー。記録の Markdown が変わったら、その intent の分だけ読み直す。
+function activateIds(context: vscode.ExtensionContext): void {
+  const ids = new IdTreeProvider(recordFolders);
+  const view = vscode.window.createTreeView("aidlcToolkit.ids", { treeDataProvider: ids, showCollapseAll: true });
+
+  // 絞り込み中は、何で絞っているか（言葉と intent）を見出しに、当たった件数をビューのメッセージに出す。
+  const showFilter = async (): Promise<void> => {
+    const filter = ids.filterText;
+    const scope = ids.scopeIntent;
+    void vscode.commands.executeCommand("setContext", "aidlcToolkit.idsFiltered", filter !== "" || scope !== undefined);
+    view.description = [filter ? `「${filter}」` : "", scope?.name ?? ""].filter(Boolean).join(" · ") || undefined;
+    view.message = undefined;
+    if (!filter) return;
+    const counts = await ids.matchCounts();
+    if (ids.filterText !== filter || ids.scopeIntent !== scope) return;
+    const hits = counts.filter((c) => c.count > 0);
+    const total = hits.reduce((n, c) => n + c.count, 0);
+    if (scope) {
+      const here = counts.find((c) => c.intent.dir === scope.dir)?.count ?? 0;
+      view.message = `「${filter}」: この intent で ${here} 件（すべての intent では ${total} 件）`;
+    } else {
+      view.message =
+        total > 0
+          ? `「${filter}」: ${hits.length} の intent で ${total} 件。intent の行の絞り込みボタンで、その intent だけにできます`
+          : `「${filter}」に当たる ID はありません`;
+    }
+  };
+  // intent を選ぶ。絞り込み中は、当たった件数の多い順ではなく一覧と同じ順に並べ、件数を添える。
+  const pickIntent = async (): Promise<void> => {
+    const filter = ids.filterText;
+    const counts = await ids.matchCounts();
+    type Item = vscode.QuickPickItem & { dir?: string };
+    const items: Item[] = [
+      { label: "$(list-tree) すべての intent", description: ids.scopeIntent ? undefined : "表示中" },
+      ...counts
+        .filter((c) => !filter || c.count > 0)
+        .map((c) => ({
+          label: `${c.intent.active ? "$(target)" : "$(folder)"} ${c.intent.name}`,
+          description: [c.intent.active ? "作業中" : "", filter ? `${c.count} 件` : "", ids.scopeIntent?.dir === c.intent.dir ? "表示中" : ""]
+            .filter(Boolean)
+            .join(" · "),
+          dir: c.intent.dir,
+        })),
+    ];
+    const picked = await vscode.window.showQuickPick(items, {
+      title: filter ? `「${filter}」が当たる intent を選ぶ` : "ID 一覧に出す intent を選ぶ",
+      matchOnDescription: true,
+    });
+    if (!picked) return;
+    ids.setScope(picked.dir);
+    await showFilter();
+  };
+  const reload = async (): Promise<void> => {
+    view.message = await ids.reload();
+    await showFilter();
+  };
+
+  let watchers: vscode.Disposable[] = [];
+  const watch = (): void => {
+    for (const w of watchers) w.dispose();
+    watchers = (vscode.workspace.workspaceFolders ?? []).flatMap((folder) => {
+      // intent の増減と作業中の切り替えは一覧から読み直す。Markdown の変更は、その intent の ID だけを捨てる。
+      const listWatcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(folder, "aidlc/{active-space,spaces/*/intents/{active-intent,intents.json}}"),
+      );
+      const mdWatcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(folder, "aidlc/spaces/*/intents/*/**/*.md"),
+      );
+      const onList = (): void => void reload();
+      const onMd = (uri: vscode.Uri): void => {
+        const parts = uri.fsPath.split(/[\\/]/);
+        if (parts.includes("audit") || parts.includes("archive")) return;
+        ids.invalidate(uri.fsPath);
+      };
+      return [
+        listWatcher,
+        listWatcher.onDidCreate(onList),
+        listWatcher.onDidChange(onList),
+        listWatcher.onDidDelete(onList),
+        mdWatcher,
+        mdWatcher.onDidCreate(onMd),
+        mdWatcher.onDidChange(onMd),
+        mdWatcher.onDidDelete(onMd),
+      ];
+    });
+  };
+  watch();
+
+  context.subscriptions.push(
+    ids,
+    view,
+    { dispose: () => watchers.forEach((w) => w.dispose()) },
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      watch();
+      void reload();
+    }),
+    vscode.commands.registerCommand("aidlcToolkit.ids.refresh", () => void reload()),
+    vscode.commands.registerCommand("aidlcToolkit.ids.open", (file: string, line: number) => void openAt(file, line)),
+    vscode.commands.registerCommand("aidlcToolkit.ids.copyId", (node: IdNode) => void copyId(node)),
+    vscode.commands.registerCommand("aidlcToolkit.ids.clearFilter", () => {
+      ids.setFilter("");
+      ids.setScope(undefined);
+      void showFilter();
+    }),
+    vscode.commands.registerCommand("aidlcToolkit.ids.pickIntent", () => void pickIntent()),
+    vscode.commands.registerCommand("aidlcToolkit.ids.scopeHere", (node: IdNode) => {
+      ids.setScope(scopeOf(node));
+      void showFilter();
+    }),
+    vscode.commands.registerCommand("aidlcToolkit.ids.scopeAll", () => {
+      ids.setScope(undefined);
+      void showFilter();
+    }),
+    vscode.commands.registerCommand("aidlcToolkit.ids.filter", async () => {
+      const text = await vscode.window.showInputBox({
+        title: "ID を絞り込む",
+        value: ids.filterText,
+        prompt: "ID（例: R-05、ADR-002）か言葉（例: 監査）。ID の形で打つと、その ID だけを出します。空にすると解除します。",
+      });
+      if (text === undefined) return;
+      ids.setFilter(text);
+      await showFilter();
+    }),
+  );
+  void reload();
 }
 
 export function deactivate(): void {
