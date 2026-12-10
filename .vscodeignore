@@ -5,3 +5,6 @@ tsconfig.json
 out/**/*.test.js
 .gitignore
 *.vsix
+tmp/**
+CLAUDE.local.md
+.vscode/**

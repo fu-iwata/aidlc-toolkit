@@ -1,8 +1,8 @@
 {
   "name": "aidlc-toolkit",
   "displayName": "AI-DLC Toolkit",
-  "description": "AI-DLC の intent 一覧と、AI-DLC の audit から計算した今月と intent ごとの推定コスト（モデル別の内訳と日本円）をまとめて表示する、非公式の拡張機能。",
-  "version": "0.3.0",
+  "description": "AI-DLC の intent 一覧と、AI-DLC の audit から計算した今月と intent ごとの推定コスト（モデル別の内訳と日本円）、記録に出てくる ID（R-05、ADR-002 など）の一覧をまとめて表示する、非公式の拡張機能。",
+  "version": "0.4.0",
   "publisher": "fu-iwata",
   "license": "MIT OR Apache-2.0",
   "repository": {
@@ -65,6 +65,12 @@
           "when": "aidlcToolkit.hasRecords"
         },
         {
+          "id": "aidlcToolkit.ids",
+          "name": "ID 一覧",
+          "icon": "resources/aidlc-ids.svg",
+          "when": "aidlcToolkit.hasRecords"
+        },
+        {
           "id": "aidlcToolkit.usage",
           "name": "使用量（今月）",
           "icon": "resources/aidlc-usage.svg",
@@ -84,6 +90,26 @@
           "command": "aidlcToolkit.intents.refresh",
           "when": "view == aidlcToolkit.intents",
           "group": "navigation"
+        },
+        {
+          "command": "aidlcToolkit.ids.filter",
+          "when": "view == aidlcToolkit.ids",
+          "group": "navigation@1"
+        },
+        {
+          "command": "aidlcToolkit.ids.pickIntent",
+          "when": "view == aidlcToolkit.ids",
+          "group": "navigation@2"
+        },
+        {
+          "command": "aidlcToolkit.ids.clearFilter",
+          "when": "view == aidlcToolkit.ids && aidlcToolkit.idsFiltered",
+          "group": "navigation@3"
+        },
+        {
+          "command": "aidlcToolkit.ids.refresh",
+          "when": "view == aidlcToolkit.ids",
+          "group": "navigation@4"
         },
         {
           "command": "aidlcToolkit.usage.refresh",
@@ -123,6 +149,31 @@
           "group": "9_copy"
         },
         {
+          "command": "aidlcToolkit.ids.scopeHere",
+          "when": "view == aidlcToolkit.ids && viewItem == idIntent",
+          "group": "inline"
+        },
+        {
+          "command": "aidlcToolkit.ids.scopeAll",
+          "when": "view == aidlcToolkit.ids && viewItem == idIntentScoped",
+          "group": "inline"
+        },
+        {
+          "command": "aidlcToolkit.ids.scopeHere",
+          "when": "view == aidlcToolkit.ids && viewItem == idIntent",
+          "group": "navigation"
+        },
+        {
+          "command": "aidlcToolkit.ids.scopeAll",
+          "when": "view == aidlcToolkit.ids && viewItem == idIntentScoped",
+          "group": "navigation"
+        },
+        {
+          "command": "aidlcToolkit.ids.copyId",
+          "when": "view == aidlcToolkit.ids && viewItem == idEntry",
+          "group": "9_copy"
+        },
+        {
           "command": "aidlcToolkit.doctor.copyItem",
           "when": "view == aidlcToolkit.doctor && viewItem =~ /^doctorItem/",
           "group": "9_copy"
@@ -137,6 +188,38 @@
         {
           "command": "aidlcToolkit.intents.copyName",
           "when": "false"
+        },
+        {
+          "command": "aidlcToolkit.ids.open",
+          "when": "false"
+        },
+        {
+          "command": "aidlcToolkit.ids.copyId",
+          "when": "false"
+        },
+        {
+          "command": "aidlcToolkit.ids.filter",
+          "when": "aidlcToolkit.hasRecords"
+        },
+        {
+          "command": "aidlcToolkit.ids.clearFilter",
+          "when": "aidlcToolkit.idsFiltered"
+        },
+        {
+          "command": "aidlcToolkit.ids.pickIntent",
+          "when": "aidlcToolkit.hasRecords"
+        },
+        {
+          "command": "aidlcToolkit.ids.scopeHere",
+          "when": "false"
+        },
+        {
+          "command": "aidlcToolkit.ids.scopeAll",
+          "when": "false"
+        },
+        {
+          "command": "aidlcToolkit.ids.refresh",
+          "when": "aidlcToolkit.hasRecords"
         },
         {
           "command": "aidlcToolkit.intents.openState",
@@ -202,6 +285,55 @@
       {
         "command": "aidlcToolkit.intents.copyName",
         "title": "intent 名をコピー",
+        "category": "AI-DLC Toolkit"
+      },
+      {
+        "command": "aidlcToolkit.ids.filter",
+        "title": "ID を絞り込む",
+        "icon": "$(filter)",
+        "category": "AI-DLC Toolkit",
+        "enablement": "aidlcToolkit.hasRecords"
+      },
+      {
+        "command": "aidlcToolkit.ids.clearFilter",
+        "title": "ID の絞り込みと intent の選択を解除",
+        "icon": "$(clear-all)",
+        "category": "AI-DLC Toolkit"
+      },
+      {
+        "command": "aidlcToolkit.ids.pickIntent",
+        "title": "ID 一覧に出す intent を選ぶ",
+        "icon": "$(list-selection)",
+        "category": "AI-DLC Toolkit",
+        "enablement": "aidlcToolkit.hasRecords"
+      },
+      {
+        "command": "aidlcToolkit.ids.scopeHere",
+        "title": "この intent だけを表示",
+        "icon": "$(filter)",
+        "category": "AI-DLC Toolkit"
+      },
+      {
+        "command": "aidlcToolkit.ids.scopeAll",
+        "title": "すべての intent を表示",
+        "icon": "$(list-tree)",
+        "category": "AI-DLC Toolkit"
+      },
+      {
+        "command": "aidlcToolkit.ids.refresh",
+        "title": "ID 一覧を再読み込み",
+        "icon": "$(refresh)",
+        "category": "AI-DLC Toolkit",
+        "enablement": "aidlcToolkit.hasRecords"
+      },
+      {
+        "command": "aidlcToolkit.ids.open",
+        "title": "ID の場所を開く",
+        "category": "AI-DLC Toolkit"
+      },
+      {
+        "command": "aidlcToolkit.ids.copyId",
+        "title": "ID をコピー",
         "category": "AI-DLC Toolkit"
       },
       {
@@ -319,12 +451,16 @@
       {
         "view": "aidlcToolkit.intents",
         "contents": "作業中の space に、まだ intent がありません。\nAI-DLC で作業を始めると、ここに intent の一覧と進み具合が表示されます。"
+      },
+      {
+        "view": "aidlcToolkit.ids",
+        "contents": "作業中の space に、まだ intent がありません。\nAI-DLC で作業を始めると、記録に出てくる ID（R-05、C-03、ADR-002 など）がここに一覧で表示されます。"
       }
     ]
   },
   "scripts": {
     "compile": "tsc -p ./",
-    "test": "npm run compile && node --test out/usage.test.js out/intents.test.js out/intentUsage.test.js out/rates.test.js out/records.test.js out/doctor.test.js",
+    "test": "npm run compile && node --test out/usage.test.js out/intents.test.js out/intentUsage.test.js out/rates.test.js out/records.test.js out/doctor.test.js out/ids.test.js",
     "package": "npm run compile && vsce package --no-dependencies -o aidlc-toolkit.vsix"
   },
   "devDependencies": {

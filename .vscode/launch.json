@@ -1,0 +1,16 @@
+{
+  // F5 で、この拡張機能を入れた開発用の VS Code（Extension Development Host）を開く。
+  // 拡張機能は AI-DLC の記録（aidlc/spaces/）があるフォルダでだけ起動するので、
+  // 開いたウィンドウで、記録のあるフォルダを「ファイル > フォルダーを開く」で開く。次からはそのフォルダが開く。
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "拡張機能を実行",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+      "outFiles": ["${workspaceFolder}/out/**/*.js"],
+      "preLaunchTask": "npm: compile"
+    }
+  ]
+}
